@@ -1,0 +1,63 @@
+diff --git a/cli/Cargo.toml b/cli/Cargo.toml
+--- a/cli/Cargo.toml
++++ b/cli/Cargo.toml
+@@ -41,3 +41,3 @@
+ [target.'cfg(windows)'.dependencies]
+-windows-sys = { version = "0.52", features = ["Win32_System_Threading", "Win32_Foundation", "Win32_Storage_FileSystem"] }
++windows-sys = { version = "0.52", features = ["Win32_System_Threading", "Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Console"] }
+ 
+diff --git a/cli/src/native/daemon.rs b/cli/src/native/daemon.rs
+--- a/cli/src/native/daemon.rs
++++ b/cli/src/native/daemon.rs
+@@ -335,6 +335,36 @@
+ #[cfg(windows)]
++fn redirect_windows_daemon_stderr(
++    socket_dir: &std::path::Path,
++    session: &str,
++    debug: bool,
++) -> std::io::Result<()> {
++    use std::os::windows::io::{AsRawHandle, IntoRawHandle};
++    use windows_sys::Win32::Foundation::HANDLE;
++    use windows_sys::Win32::System::Console::{SetStdHandle, STD_ERROR_HANDLE};
++
++    let file = if debug {
++        fs::OpenOptions::new()
++            .create(true)
++            .append(true)
++            .open(socket_dir.join(format!("{}.log", session)))
++            .or_else(|_| fs::OpenOptions::new().write(true).open("NUL"))?
++    } else {
++        fs::OpenOptions::new().write(true).open("NUL")?
++    };
++    // SAFETY: file owns a valid writable handle. Transfer ownership only after
++    // SetStdHandle succeeds, retaining stderr through final daemon diagnostics.
++    if unsafe { SetStdHandle(STD_ERROR_HANDLE, file.as_raw_handle() as HANDLE) } == 0 {
++        return Err(std::io::Error::last_os_error());
++    }
++    // Process-owned standard handle: Windows releases it at process exit.
++    // A local File guard would close it when run_socket_server returns (#2051).
++    let _ = file.into_raw_handle();
++    Ok(())
++}
++
++#[cfg(windows)]
+ async fn run_socket_server(
+     socket_path: &PathBuf,
+     session: &str,
+     stream_client: Option<Arc<RwLock<Option<Arc<CdpClient>>>>>,
+     stream_server: Option<Arc<StreamServer>>,
+@@ -361,6 +391,14 @@
+     let socket_dir = socket_path.parent().unwrap_or(std::path::Path::new("."));
++    // Preserve early bind errors on the startup pipe; after bind, diagnostics
++    // must outlive the CLI reader. Redirect before readiness is published.
++    redirect_windows_daemon_stderr(
++        socket_dir,
++        session,
++        env::var("AGENT_BROWSER_DEBUG").is_ok(),
++    )
++    .map_err(|e| format!("Failed to redirect daemon stderr: {}", e))?;
+     let port_path = socket_dir.join(format!("{}.port", session));
+     let _ = fs::write(&port_path, actual_port.to_string());
+     let stream_file: Option<PathBuf> = if stream_server.is_some() {
+         Some(socket_dir.join(format!("{}.stream", session)))
+     } else {
