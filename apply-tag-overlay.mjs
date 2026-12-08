@@ -11,7 +11,7 @@ const tagCommit = 'ca1742be32e5b79b92b6da2ee15c7523f9d64ac4';
 const upstreamCommit = 'eb05921bad874cd2a1b4fa5d1149f1ed26576cae';
 const upstreamArchiveSha = 'ed24a72a5260d9c1ea454cd849c44159bac570a6939ac645e4c5bdb98a421646';
 const basePatchSha = '27a268a90de47603a473daefb5679ef9ddde3fad9152d52b04e563b3e192c9a9';
-const stderrPatchSha = '2218a1271b7ecf590158af9cb4a48a478cbb7a084a9222514864efd95b230dd9';
+const stderrPatchSha = '86d0fd17871617709bec507b684a0d318bf8945fb609b39d30d5e216af64cbe8';
 const stderrPatchName = 'agent-browser-windows-stderr.patch';
 const here = dirname(fileURLToPath(import.meta.url));
 const hash = (value) => createHash('sha256').update(value).digest('hex');

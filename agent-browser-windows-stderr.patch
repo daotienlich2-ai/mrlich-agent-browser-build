@@ -9,7 +9,7 @@ diff --git a/cli/Cargo.toml b/cli/Cargo.toml
 diff --git a/cli/src/native/daemon.rs b/cli/src/native/daemon.rs
 --- a/cli/src/native/daemon.rs
 +++ b/cli/src/native/daemon.rs
-@@ -335,6 +335,36 @@
+@@ -359,6 +359,36 @@
  #[cfg(windows)]
 +fn redirect_windows_daemon_stderr(
 +    socket_dir: &std::path::Path,
@@ -46,7 +46,7 @@ diff --git a/cli/src/native/daemon.rs b/cli/src/native/daemon.rs
      session: &str,
      stream_client: Option<Arc<RwLock<Option<Arc<CdpClient>>>>>,
      stream_server: Option<Arc<StreamServer>>,
-@@ -361,6 +391,14 @@
+@@ -387,7 +417,15 @@
      let socket_dir = socket_path.parent().unwrap_or(std::path::Path::new("."));
 +    // Preserve early bind errors on the startup pipe; after bind, diagnostics
 +    // must outlive the CLI reader. Redirect before readiness is published.
@@ -58,6 +58,7 @@ diff --git a/cli/src/native/daemon.rs b/cli/src/native/daemon.rs
 +    .map_err(|e| format!("Failed to redirect daemon stderr: {}", e))?;
      let port_path = socket_dir.join(format!("{}.port", session));
      let _ = fs::write(&port_path, actual_port.to_string());
+ 
      let stream_file: Option<PathBuf> = if stream_server.is_some() {
          Some(socket_dir.join(format!("{}.stream", session)))
      } else {
